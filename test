@@ -1,0 +1,29 @@
+#!/bin/bash
+
+ArgParseCommandList="install uninstall"
+ArgParse_install_FlagList="force ignore"
+ArgParse_install_SubcommandList="packages"
+ArgParse_install_Help="Installs"
+ArgParse_install_Flag_force_Help="Force install"
+ArgParse_install_Sub_packages_FlagList="name"
+ArgParse_install_Sub_packages_Flag_name_Help="Specify the package name"
+
+source ./bash-argparse "$@"
+
+if [[ "$ArgParse_install_Provided" == 1 ]]; then
+  printf 'Install '
+  if [[ "$ArgParse_install_Sub_packages_Provided" == 1 ]]; then
+    printf 'packages '
+    if [[ "$ArgParse_install_Sub_packages_Flag_name_Provided" == 1 ]]; then
+      printf 'named '
+    fi
+  fi
+  if [[ "$ArgParse_install_Flag_force_Provided" == 1 ]]; then
+    printf 'forcefully'
+  fi
+  printf '!\n'
+elif [[ "$ArgParse_uninstall_Provided" == 1 ]]; then
+  echo remove!
+else
+  echo no!
+fi

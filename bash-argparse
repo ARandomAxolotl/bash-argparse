@@ -1,0 +1,168 @@
+#!/bin/bash
+
+# set -x
+
+if [[ -z "$ArgParseCommandList" ]]; then  
+  exit 1
+fi
+
+contains() {
+  local item=$1
+  shift
+
+  for element in "$@"; do
+    [[ "$element" == "$item" ]] && return 0
+  done
+
+  return 1
+}
+
+HelpCommands=("--help" "help" "-h")
+read -ra CommandList <<< "$ArgParseCommandList"
+
+DoCommand() {
+  InputCommand="$1"
+
+  if contains "$InputCommand" "${CommandList[@]}"; then
+    export "ArgParse_${InputCommand}_Provided=1"
+  elif contains "$InputCommand" "${HelpCommands[@]}"; then
+    GetHelpCmd
+  else
+    echo Unknown command : $InputCommand >&2
+    exit 1
+  fi
+}
+
+DoSubcommand() {
+  InputSubcommand="$1"
+
+  if contains "$InputSubcommand" "${AcceptedSubcommandList[@]}"; then
+    export "ArgParse_${InputCommand}_Sub_${InputSubcommand}_Provided=1"
+    local temp="ArgParse_${InputCommand}_Sub_${InputSubcommand}_FlagList"
+    read -ra AcceptedSubcommandFlagList <<< "${!temp}"
+    shift 
+    for ((CrrSubArg=1; CrrSubArg<=$#; CrrSubArg++)); do
+      SubArg="${!CrrSubArg}"
+      if [[ "${SubArg:0:1}" == "-" ]]; then
+        DoSubcommandFlag "$SubArg" 
+      fi
+    done
+  elif [[ "$InputSubcommand" == "help" ]]; then
+    GetHelpCommand
+  else
+    echo Unknown subcommand : $InputSubcommand >&2
+    exit 1
+  fi
+}
+
+DoSubcommandFlag() {
+  # This is the same as DoCommandFlag
+  Flag=$1
+
+  if [[ ${Flag:1:1} == "-" ]]; then
+    Flag="${Flag:2}"
+    Type=Long
+  else
+    Flag="${Flag:1}"
+    Type=Short
+  fi
+  
+  if [[ "$Type" == "Long" ]]; then
+    if contains "$Flag" "${AcceptedSubcommandFlagList[@]}"; then
+      export "ArgParse_${InputCommand}_Sub_${InputSubcommand}_Flag_${Flag}_Provided=1"
+    elif contains "--$Flag" "${HelpCommands[@]}"; then
+      GetHelpSubcommand
+    else
+      printf 'Unknown flag : --%s\n' "$Flag" >&2
+      exit 1
+    fi
+  fi
+}
+
+DoCommandFlag() {
+  Flag=$1
+
+  if [[ ${Flag:1:1} == "-" ]]; then
+    Flag="${Flag:2}"
+    Type=Long
+  else
+    Flag="${Flag:1}"
+    Type=Short
+  fi
+  
+  if [[ "$Type" == "Long" ]]; then
+    if contains "$Flag" "$AcceptedFlagList"; then
+      export "ArgParse_${InputCommand}_Flag_${Flag}_Provided=1"
+    elif contains "--$Flag" "${HelpCommands[@]}"; then
+      GetHelpCommand
+    else
+      printf 'Unknown flag : --%s\n' "$Flag" >&2
+      exit 1
+    fi
+  fi
+}
+
+GetHelpCmd() {
+  printf 'Available commands :\n'
+  for Cmd in "${CommandList[@]}"; do
+    printf '  %-10s' "$Cmd"
+    local temp="ArgParse_${Cmd}_Help"
+    if [[ -n "${!temp}" ]]; then
+      printf ': %s' "${!temp}"
+    fi
+    printf '\n'
+  done
+  printf '  help      : Show this help.\n'
+  exit
+}
+
+GetHelpCommand() {
+  printf 'Available flags for %s :\n' "$InputCommand"
+  for CmdFlag in "${AcceptedFlagList[@]}"; do
+    printf '  %-10s' "--$CmdFlag"
+    local temp="ArgParse_${InputCommand}_Flag_${CmdFlag}_Help"
+    if [[ -n "${!temp}" ]]; then
+      printf ': %s' "${!temp}"
+    fi
+    printf '\n'
+  done
+  printf '  --help    : Show this help.\n'
+  exit
+}
+
+GetHelpSubcommand() {
+  printf 'Available flags for %s :\n' "$InputSubcommand"
+  for SubcmdFlag in "${AcceptedSubcommandFlagList[@]}"; do
+    printf '  %-10s' "--$SubcmdFlag"
+    local temp="ArgParse_${InputCommand}_Sub_${InputSubcommand}_Flag_${SubcmdFlag}_Help"
+    if [[ -n "${!temp}" ]]; then
+      printf ': %s' "${!temp}"
+    fi
+    printf '\n'
+  done
+  printf '  --help    : Show this help.\n'
+  exit
+}
+
+main() {
+  DoCommand "$1"
+  
+  local temp="ArgParse_${InputCommand}_FlagList"
+  read -ra AcceptedFlagList <<< "${!temp}"
+
+  local temp="ArgParse_${InputCommand}_SubcommandList"
+  read -ra AcceptedSubcommandList <<< "${!temp}"
+
+  shift
+  for ((CrrArg=1; CrrArg<=$#; CrrArg++)); do
+    Arg="${!CrrArg}"
+    if [[ "${Arg:0:1}" == "-" ]]; then
+      DoCommandFlag "$Arg" 
+    else
+      DoSubcommand "${@:CrrArg}"
+      break
+    fi
+  done
+}
+
+main "$@"
