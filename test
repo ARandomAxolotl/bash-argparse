@@ -1,12 +1,19 @@
 #!/bin/bash
 
 ArgParseCommandList="install uninstall"
-ArgParse_install_FlagList="force ignore"
+ArgParse_install_FlagList="force ignore output"
+ArgParse_install_Flag_output_Usage="input-file"
+ArgParse_install_Flag_output_Help="Output to a file"
 ArgParse_install_SubcommandList="packages"
 ArgParse_install_Help="Installs"
 ArgParse_install_Flag_force_Help="Force install"
-ArgParse_install_Sub_packages_FlagList="name"
+ArgParse_install_Flag_ignore_Usage="input-value"
+ArgParse_install_Sub_packages_FlagList="name from"
+ArgParse_install_Sub_packages_Help="Install a package"
 ArgParse_install_Sub_packages_Flag_name_Help="Specify the package name"
+ArgParse_install_Sub_packages_Flag_name_Usage="input-value"
+ArgParse_install_Sub_packages_Flag_from_Help="Install package from a file"
+ArgParse_install_Sub_packages_Flag_from_Usage="input-file-exist"
 
 source ./bash-argparse "$@"
 
@@ -15,7 +22,10 @@ if [[ "$ArgParse_install_Provided" == 1 ]]; then
   if [[ "$ArgParse_install_Sub_packages_Provided" == 1 ]]; then
     printf 'packages '
     if [[ "$ArgParse_install_Sub_packages_Flag_name_Provided" == 1 ]]; then
-      printf 'named '
+      printf 'named %s ' "$ArgParse_install_Sub_packages_Flag_name_Value"
+    fi
+    if [[ "$ArgParse_install_Sub_packages_Flag_from_Provided" == 1 ]]; then
+      printf 'from %s ' "$ArgParse_install_Sub_packages_Flag_from_Value"
     fi
   fi
   if [[ "$ArgParse_install_Flag_force_Provided" == 1 ]]; then
