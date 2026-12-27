@@ -1,6 +1,6 @@
 # bash-argparse
 
-> a arg parser written in bash because why not
+> an arg parser written in bash because why not
 
 ## Installation :
 
