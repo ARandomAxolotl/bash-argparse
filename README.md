@@ -1,28 +1,16 @@
 # bash-argparse
 
-> a minimal argparse-like argument parser written entirely in Bash
-
-## Supported environments :
-
-- Linux (Bash)
-- Darwin (macOS)
-- Windows (Git Bash/MSYS/Cygwin)
+> a arg parser written in bash because why not
 
 ## Installation :
 
-Download `bash-argparse`
+Get `bash-argparse`
 
 Source it in your script:
 
 ```bash
 source ./bash-argparse "$@"
 ```
-
-## Dependencies :
-
-### All :
-
-- Bash
 
 ## Usage :
 
