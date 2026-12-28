@@ -2,8 +2,17 @@
 
 # set -x
 
+exi() {
+  local returnval="${1:-0}"
+  if [[ -z "$ArgParseExit" ]]; then
+    exit "$returnval"
+  else
+    return "$returnval"
+  fi
+}
+
 if [[ -z "$ArgParseCommandList" ]]; then  
-  exit 1
+  exi 1 || return $1
 fi
 
 contains() {
@@ -17,6 +26,8 @@ contains() {
   return 1
 }
 
+
+
 HelpCommands=("--help" "help" "-h")
 read -ra CommandList <<< "$ArgParseCommandList"
 
@@ -26,10 +37,13 @@ DoCommand() {
   if contains "$InputCommand" "${CommandList[@]}"; then
     export "ArgParse_${InputCommand}_Provided=1"
   elif contains "$InputCommand" "${HelpCommands[@]}"; then
-    GetHelpCmd
+    GetHelpCmd "$2"
+  elif [[ -z "$InputCommand" ]]; then
+    echo Not enough arguments >&2 
+    exi 1 || return $?
   else
     echo Unknown command : $InputCommand >&2
-    exit 1
+    exi 1 || return $?
   fi
 }
 
@@ -47,11 +61,9 @@ DoSubcommand() {
         DoSubcommandFlag "$SubArg" "${@:CrrSubArg+1:1}"
       fi
     done
-  elif [[ "$InputSubcommand" == "help" ]]; then
-    GetHelpCommand
   else
     echo Unknown subcommand : $InputSubcommand >&2
-    exit 1
+    exi 1 || return $?
   fi
 }
 
@@ -76,7 +88,7 @@ DoSubcommandFlag() {
         input-value|input-file)
           if [[ -z "$Value" ]]; then
             echo Flag --${Flag} requires a value
-            exit
+            exi || return $?
           fi
           export "ArgParse_${InputCommand}_Sub_${InputSubcommand}_Flag_${Flag}_Value=$Value"
           ;;
@@ -85,7 +97,7 @@ DoSubcommandFlag() {
             export "ArgParse_${InputCommand}_Sub_${InputSubcommand}_Flag_${Flag}_Value=$Value"
           else
             echo Non-exist file : $Value >&2
-            exit 1
+            exi 1 || return $?
           fi
           ;;
         switch)
@@ -96,7 +108,7 @@ DoSubcommandFlag() {
       GetHelpSubcommand
     else
       printf 'Unknown flag : --%s\n' "$Flag" >&2
-      exit 1
+      exi 1 || return $?
     fi
   fi
 }
@@ -114,14 +126,14 @@ DoCommandFlag() {
   fi
   
   if [[ "$Type" == "Long" ]]; then
-    if contains "$Flag" "$AcceptedFlagList"; then
+    if contains "$Flag" "${AcceptedFlagList[@]}"; then
       export "ArgParse_${InputCommand}_Flag_${Flag}_Provided=1"
       local temp="ArgParse_${InputCommand}_Flag_${Flag}_Usage"
       case "${!temp}" in
         input-value|input-file)
           if [[ -z "$Value" ]]; then
             echo Flag --${Flag} requires a value
-            exit
+            exi || return $?
           fi
           export "ArgParse_${InputCommand}_Flag_${Flag}_Value=$Value"
           ;;
@@ -130,7 +142,7 @@ DoCommandFlag() {
             export "ArgParse_${InputCommand}_Flag_${Flag}_Value=$Value"
           else
             echo Non-exist file : $Value >&2
-            exit 1
+            exi 1 || return $?
           fi
           ;;
         switch)
@@ -141,23 +153,45 @@ DoCommandFlag() {
       GetHelpCommand
     else
       printf 'Unknown flag : --%s\n' "$Flag" >&2
-      exit 1
+      exi 1 || return $?
     fi
   fi
 }
 
 GetHelpCmd() {
-  printf 'Available commands :\n'
-  for Cmd in "${CommandList[@]}"; do
-    printf '  %-10s' "$Cmd"
-    local temp="ArgParse_${Cmd}_Help"
-    if [[ -n "${!temp}" ]]; then
-      printf ': %s' "${!temp}"
+  if [[ -z $1 ]]; then
+    printf 'Available commands :\n'
+    for Cmd in "${CommandList[@]}"; do
+      printf '  %-10s' "$Cmd"
+      local temp="ArgParse_${Cmd}_Help"
+      if [[ -n "${!temp}" ]]; then
+        printf ': %s' "${!temp}"
+      fi
+      printf '\n'
+    done
+    printf '  help      : Show this help.\n'
+    exi || return $?
+  else
+    InputCommand="$1"
+
+    if contains "$InputCommand" "${CommandList[@]}"; then
+      local temp="ArgParse_${InputCommand}_FlagList"
+      read -ra AcceptedFlagList <<< "${!temp}"
+
+      local temp="ArgParse_${InputCommand}_SubcommandList"
+      read -ra AcceptedSubcommandList <<< "${!temp}"
+
+      GetHelpCommand
+      exi || return $?
+    elif [[ "$InputCommand" == "help" ]]; then
+      printf '  %-10s %-7s : %s\n' 'help' '[VALUE]' 'Get help for command.'
+    else
+      echo Unknown command : $InputCommand >&2
+      exi 1 || return $?
     fi
-    printf '\n'
-  done
-  printf '  help      : Show this help.\n'
-  exit
+
+    exi || return $?
+  fi
 }
 
 GetHelpCommand() {
@@ -190,7 +224,7 @@ GetHelpCommand() {
     printf '\n'
   done
   printf '  help               : Show this help.\n'
-  exit
+  exi || return $?
 }
 
 GetHelpSubcommand() {
@@ -212,11 +246,11 @@ GetHelpSubcommand() {
     printf '\n'
   done
   printf '  --help             : Show this help.\n'
-  exit
+  exi || return $?
 }
 
 main() {
-  DoCommand "$1"
+  DoCommand "$1" "$2"
   
   local temp="ArgParse_${InputCommand}_FlagList"
   read -ra AcceptedFlagList <<< "${!temp}"
@@ -230,7 +264,7 @@ main() {
     if [[ "${Arg:0:1}" == "-" ]]; then
       DoCommandFlag "$Arg" "${@:CrrArg+1:1}"
     else
-      DoSubcommand "${@:CrrArg}"
+      DoSubcommand "${@:CrrArg}" "${@:CrrArg+1:1}"
       break
     fi
   done
