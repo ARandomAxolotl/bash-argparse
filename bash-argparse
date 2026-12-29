@@ -54,122 +54,139 @@ DoSubcommand() {
     export "ArgParse_${InputCommand}_Sub_${InputSubcommand}_Provided=1"
     local temp="ArgParse_${InputCommand}_Sub_${InputSubcommand}_FlagList"
     read -ra AcceptedSubcommandFlagList <<< "${!temp}"
+    local temp="ArgParse_${InputCommand}_Sub_${InputSubcommand}_ShortFlagList"
+    read -ra AcceptedSubcommandShortFlagList <<< "${!temp}"
+
     shift 
     for ((CrrSubArg=1; CrrSubArg<=$#; CrrSubArg++)); do
       SubArg="${!CrrSubArg}"
       if [[ "${SubArg:0:1}" == "-" ]]; then
-        DoSubcommandFlag "$SubArg" "${@:CrrSubArg+1:1}"
+        DoFlag 1 "$SubArg" "${@:CrrSubArg+1:1}"
       fi
     done
+  elif [[ "$InputSubcommand" == "help" ]]; then
+    GetHelpCommand
   else
     echo Unknown subcommand : $InputSubcommand >&2
     exi 1 || return $?
   fi
 }
 
-DoSubcommandFlag() {
-  # This is the same as DoCommandFlag
-  Flag=$1
-  Value=$2
+DoFlag() {
+  local Flag="$2"
+  local Value="$3"
+  local IsSubcommand="$1" # prevent if value is blank and bash is gay it decided that the last `1` or `0` is value
+                          # it took me 45min to debug this
 
-  if [[ ${Flag:1:1} == "-" ]]; then
-    Flag="${Flag:2}"
-    Type=Long
+  local Prefix="ArgParse_${InputCommand}"
+  local HelpFunction="GetHelpCommand"
+  local AcceptedFlagsName="AcceptedFlagList"
+  local AcceptedShortFlagsName="AcceptedShortFlagList"
+  local NoShift=0
+
+  if [[ "$IsSubcommand" == "1" ]]; then
+    Prefix+="_Sub_${InputSubcommand}"
+    HelpFunction="GetHelpSubcommand"
+    AcceptedFlagsName="AcceptedSubcommandFlagList"
+    AcceptedShortFlagsName="AcceptedSubcommandShortFlagList"
+  fi
+
+  if [[ "$Flag" == *"="* ]]; then
+    Value="${Flag#*=}"
+    Flag="${Flag%%=*}"
+    NoShift=1
+  fi
+
+  if [[ ${Flag:0:2} == "--" ]]; then
+    Flags=("${Flag:2}")
   else
     Flag="${Flag:1}"
-    Type=Short
+    local -n AcceptedShortFlags="$AcceptedShortFlagsName"
+    local ShortFlagCount=0
+    Flags=()
+    for ((ShortFlagCount=0; ShortFlagCount<${#Flag}; ShortFlagCount++)); do
+      local ShortFlag="${Flag:ShortFlagCount:1}"
+      if contains "$ShortFlag" "${AcceptedShortFlags[@]}"; then
+        local temp="${Prefix}_ShortFlag_${ShortFlag}_Alias"
+        Flags+=("${!temp}")
+      elif [[ "$ShortFlag" == "h" ]]; then
+        "$HelpFunction"
+      else
+        printf 'Unknown flag: -%s\n' "$ShortFlag" >&2
+        exi 1 || return $?
+      fi
+    done
   fi
-  
-  if [[ "$Type" == "Long" ]]; then
-    if contains "$Flag" "${AcceptedSubcommandFlagList[@]}"; then
-      export "ArgParse_${InputCommand}_Sub_${InputSubcommand}_Flag_${Flag}_Provided=1"
-      local temp="ArgParse_${InputCommand}_Sub_${InputSubcommand}_Flag_${Flag}_Usage"
-      case "${!temp}" in
+
+  for Flag in "${Flags[@]}"; do
+    local -n AcceptedFlags="$AcceptedFlagsName"
+
+    if contains "$Flag" "${AcceptedFlags[@]}"; then
+      export "${Prefix}_Flag_${Flag}_Provided=1"
+
+      local UsageVar="${Prefix}_Flag_${Flag}_Usage"
+
+      case "${!UsageVar}" in
         input-value|input-file)
           if [[ -z "$Value" ]]; then
-            echo Flag --${Flag} requires a value
+            echo "Flag --${Flag} requires a value" >&2
             exi || return $?
           fi
-          export "ArgParse_${InputCommand}_Sub_${InputSubcommand}_Flag_${Flag}_Value=$Value"
+
+          export "${Prefix}_Flag_${Flag}_Value=$Value"
+
+          if [[ "$NoShift" == "0" ]]; then
+            if [[ "$IsSubcommand" == "1" ]] ; then
+              (( CrrSubArg++ ))
+            else
+              (( CrrArg++ ))
+            fi
+          fi
           ;;
+
         input-file-exist)
           if [[ -f "$Value" ]]; then
-            export "ArgParse_${InputCommand}_Sub_${InputSubcommand}_Flag_${Flag}_Value=$Value"
+            export "${Prefix}_Flag_${Flag}_Value=$Value"
           else
-            echo Non-exist file : $Value >&2
+            echo "Non-existent file: $Value" >&2
             exi 1 || return $?
           fi
-          ;;
-        switch)
-          export "ArgParse_${InputCommand}_Sub_${InputSubcommand}_Flag_${Flag}_Value=1"
-          ;;
-      esac
-    elif contains "--$Flag" "${HelpCommands[@]}"; then
-      GetHelpSubcommand
-    else
-      printf 'Unknown flag : --%s\n' "$Flag" >&2
-      exi 1 || return $?
-    fi
-  fi
-}
 
-DoCommandFlag() {
-  Flag=$1
-  Value="$2"
-
-  if [[ ${Flag:1:1} == "-" ]]; then
-    Flag="${Flag:2}"
-    Type=Long
-  else
-    Flag="${Flag:1}"
-    Type=Short
-  fi
-  
-  if [[ "$Type" == "Long" ]]; then
-    if contains "$Flag" "${AcceptedFlagList[@]}"; then
-      export "ArgParse_${InputCommand}_Flag_${Flag}_Provided=1"
-      local temp="ArgParse_${InputCommand}_Flag_${Flag}_Usage"
-      case "${!temp}" in
-        input-value|input-file)
-          if [[ -z "$Value" ]]; then
-            echo Flag --${Flag} requires a value
-            exi || return $?
-          fi
-          export "ArgParse_${InputCommand}_Flag_${Flag}_Value=$Value"
-          ;;
-        input-file-exist)
-          if [[ -f "$Value" ]]; then
-            export "ArgParse_${InputCommand}_Flag_${Flag}_Value=$Value"
-          else
-            echo Non-exist file : $Value >&2
-            exi 1 || return $?
+          if [[ "$NoShift" == "0" ]]; then
+            if [[ "$IsSubcommand" == "1" ]] ; then
+              (( CrrSubArg++ ))
+            else
+              (( CrrArg++ ))
+            fi
           fi
           ;;
+
         switch)
-          export "ArgParse_${InputCommand}_Flag_${Flag}_Value=1"
+          export "${Prefix}_Flag_${Flag}_Value=1"
           ;;
       esac
+
     elif contains "--$Flag" "${HelpCommands[@]}"; then
-      GetHelpCommand
+      "$HelpFunction"
     else
-      printf 'Unknown flag : --%s\n' "$Flag" >&2
+      printf 'Unknown flag: --%s\n' "$Flag" >&2
       exi 1 || return $?
     fi
-  fi
+  done
 }
 
 GetHelpCmd() {
   if [[ -z $1 ]]; then
     printf 'Available commands :\n'
     for Cmd in "${CommandList[@]}"; do
-      printf '  %-10s' "$Cmd"
+      printf '  %-19s' "$Cmd"
       local temp="ArgParse_${Cmd}_Help"
       if [[ -n "${!temp}" ]]; then
         printf ': %s' "${!temp}"
       fi
       printf '\n'
     done
-    printf '  help      : Show this help.\n'
+    printf '  help               : Show this help.\n'
     exi || return $?
   else
     InputCommand="$1"
@@ -180,6 +197,9 @@ GetHelpCmd() {
 
       local temp="ArgParse_${InputCommand}_SubcommandList"
       read -ra AcceptedSubcommandList <<< "${!temp}"
+
+      local temp="ArgParse_${InputCommand}_ShortFlagList"
+      read -ra AcceptedShortFlagList <<< "${!temp}"
 
       GetHelpCommand
       exi || return $?
@@ -224,6 +244,17 @@ GetHelpCommand() {
     printf '\n'
   done
   printf '  help               : Show this help.\n'
+
+  printf 'Available aliases for %s :\n' "$InputCommand"
+  for CmdShortFlag in "${AcceptedShortFlagList[@]}"; do
+    printf '  %-19s' "-$CmdShortFlag"
+    local temp="ArgParse_${InputCommand}_ShortFlag_${CmdShortFlag}_Alias"
+    if [[ -n "${!temp}" ]]; then
+      printf ': %s' "--${!temp}"
+    fi
+    printf '\n'
+  done
+  printf '  -h                 : --help\n'
   exi || return $?
 }
 
@@ -246,14 +277,28 @@ GetHelpSubcommand() {
     printf '\n'
   done
   printf '  --help             : Show this help.\n'
+
+  printf 'Available aliases for %s :\n' "$InputSubcommand"
+  for SubcmdShortFlag in "${AcceptedSubcommandShortFlagList[@]}"; do
+    printf '  %-19s' "-$SubcmdShortFlag"
+    local temp="ArgParse_${InputCommand}_Sub_${InputSubcommand}_ShortFlag_${SubcmdShortFlag}_Alias"
+    if [[ -n "${!temp}" ]]; then
+      printf ': %s' "--${!temp}"
+    fi
+    printf '\n'
+  done
+  printf '  -h                 : --help\n'
   exi || return $?
 }
 
 main() {
-  DoCommand "$1" "$2"
+  DoCommand "$1" "$2" || return $?
   
   local temp="ArgParse_${InputCommand}_FlagList"
   read -ra AcceptedFlagList <<< "${!temp}"
+
+  local temp="ArgParse_${InputCommand}_ShortFlagList"
+  read -ra AcceptedShortFlagList <<< "${!temp}"
 
   local temp="ArgParse_${InputCommand}_SubcommandList"
   read -ra AcceptedSubcommandList <<< "${!temp}"
@@ -262,12 +307,12 @@ main() {
   for ((CrrArg=1; CrrArg<=$#; CrrArg++)); do
     Arg="${!CrrArg}"
     if [[ "${Arg:0:1}" == "-" ]]; then
-      DoCommandFlag "$Arg" "${@:CrrArg+1:1}"
+      DoFlag 0 "$Arg" "${@:CrrArg+1:1}" || return $?
     else
-      DoSubcommand "${@:CrrArg}" "${@:CrrArg+1:1}"
+      DoSubcommand "${@:CrrArg}" || return $?
       break
     fi
   done
 }
 
-main "$@"
+main "$@" || exit $?
