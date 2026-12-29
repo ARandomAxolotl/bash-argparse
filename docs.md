@@ -305,6 +305,7 @@ ArgParse_<command>_Sub_<subcommand>_Flag_<flag>_Value
 ### Variable behavior
 
 - `_Provided` variables are set to `1` when their corresponding item is provided.
+- `_Level` variables are set to the number of their provided flag
 - `_Value` variables contain the parsed value.
 - Switch flags receive the value `1`.
 - Value-taking flags receive the supplied argument.
@@ -341,58 +342,7 @@ Help output is generated from the configuration variables, including description
 
 ## Complete Example
 
-```bash
-#!/bin/bash
-
-# Global configuration
-ArgParse_CommandList="install uninstall"
-
-ArgParse_FlagList="nopager force"
-ArgParse_ShortFlagList="f"
-
-ArgParse_ShortFlag_f_Alias="force"
-
-ArgParse_Flag_nopager_Help="Don't use a pager"
-ArgParse_Flag_force_Help="Force the operation"
-
-# Install command
-ArgParse_install_Help="Installs packages"
-
-ArgParse_install_FlagList="output"
-ArgParse_install_ShortFlagList="o"
-
-ArgParse_install_ShortFlag_o_Alias="output"
-ArgParse_install_Flag_output_Usage="input-file"
-ArgParse_install_Flag_output_Help="Output to a file"
-
-# Packages subcommand
-ArgParse_install_SubcommandList="packages"
-
-ArgParse_install_Sub_packages_Help="Install packages"
-ArgParse_install_Sub_packages_FlagList="name from"
-ArgParse_install_Sub_packages_ShortFlagList="n"
-
-ArgParse_install_Sub_packages_ShortFlag_n_Alias="name"
-
-ArgParse_install_Sub_packages_Flag_name_Usage="input-value"
-ArgParse_install_Sub_packages_Flag_from_Usage="input-file-exist"
-
-# Parse arguments
-source ./bash-argparse "$@"
-
-# Handle results
-if [[ "$ArgParse_install_Provided" == 1 ]]; then
-    echo "Install command selected"
-
-    if [[ "$ArgParse_install_Sub_packages_Provided" == 1 ]]; then
-        echo "Installing package: $ArgParse_install_Sub_packages_Flag_name_Value"
-    fi
-fi
-
-if [[ "$ArgParse_Flag_force_Provided" == 1 ]]; then
-    echo "Force enabled"
-fi
-```
+See [test](test)
 
 ## Notes and Limitations
 

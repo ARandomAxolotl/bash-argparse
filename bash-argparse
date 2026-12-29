@@ -130,6 +130,9 @@ DoFlag() {
 
     if contains "$Flag" "${AcceptedFlags[@]}"; then
       export "${Prefix}_Flag_${Flag}_Provided=1"
+      local LevelVar="${Prefix}_Flag_${Flag}_Level"
+      printf -v "$LevelVar" '%d' "$(( ${!LevelVar:-0} + 1 ))"
+      export "$LevelVar"
 
       local UsageVar="${Prefix}_Flag_${Flag}_Usage"
 

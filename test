@@ -2,14 +2,17 @@
 
 ArgParse_CommandList="install uninstall"
 
-ArgParse_FlagList="nopager force"
-ArgParse_ShortFlagList="f"
+ArgParse_FlagList="nopager force debug"
+ArgParse_ShortFlagList="f d"
 ArgParse_ShortFlag_f_Alias="force"
+ArgParse_ShortFlag_d_Alias="debug"
 
 ArgParse_Flag_nopager_Help="Don't use a pager"
 ArgParse_Flag_force_Help="Silently ignore nonexistent stuff"
+ArgParse_Flag_debug_Help="More debugging"
 
 ArgParse_install_Help="Installs"
+ArgParse_uninstall_Help="Uninstalls"
 
 ArgParse_install_FlagList="ignore output"
 ArgParse_install_ShortFlagList="o"
@@ -61,7 +64,9 @@ if [[ "$ArgParse_Flag_force_Provided" == 1 ]]; then
 fi
 
 if [[ "$ArgParse_Flag_nopager_Provided" == 1 ]]; then
-  printf 'without a pager'
+  printf 'without a pager '
 fi
 
-printf '!\n'
+printf 'with debug level %s ' "$ArgParse_Flag_debug_Level" 
+
+printf '\b!\n'
