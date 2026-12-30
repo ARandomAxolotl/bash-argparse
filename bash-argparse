@@ -64,6 +64,7 @@ DoSubcommand() {
         DoFlag 1 "$SubArg" "${@:CrrSubArg+1:1}"
       fi
     done
+    CheckRequiredFlags 1
   elif [[ "$InputSubcommand" == "help" ]]; then
     GetHelpCommand
   else
@@ -96,6 +97,11 @@ DoFlag() {
     HelpFunction="GetHelp"
     AcceptedFlagsName="AcceptedGlobalFlagList"
     AcceptedShortFlagsName="AcceptedGlobalShortFlagList"
+  fi
+
+  if [[ "${Value:0:1}" == "-" ]]; then
+    Value=""
+    NoShift=1
   fi
 
   if [[ "$Flag" == *"="* ]]; then
@@ -135,6 +141,11 @@ DoFlag() {
       export "$LevelVar"
 
       local UsageVar="${Prefix}_Flag_${Flag}_Usage"
+      local DefaultVar="${Prefix}_Flag_${Flag}_DefaultValue"
+
+      if [[ -n "${!DefaultVar}" && -z "$Value" ]]; then
+        Value="${!DefaultVar}"
+      fi
 
       case "${!UsageVar}" in
         input-value|input-file)
@@ -324,9 +335,33 @@ GetHelpSubcommand() {
   exi || return $?
 }
 
+CheckRequiredFlags() {
+  local IsSubcommand="$1" 
+  local FlagList="ArgParse_${InputCommand}_RequiredFlagList"
+  local Prefix="ArgParse_${InputCommand}"
+
+  if [[ "$IsSubcommand" == "1" ]]; then
+    FlagList="ArgParse_${InputCommand}_Sub_${InputSubcommand}_RequiredFlagList"
+    Prefix+="_Sub_${InputSubcommand}"
+  fi
+
+  if [[ "$IsSubcommand" == "2" ]]; then
+    FlagList="ArgParse_RequiredFlagList"
+    Prefix="ArgParse"
+  fi
+
+  read -ra RequiredFlagList <<< "${!FlagList}"
+  local temp=0
+  for Flag in "${RequiredFlagList[@]}"; do
+    temp="${Prefix}_Flag_${Flag}_Provided"
+    if ! [[ "${!temp}" == "1" ]]; then
+      echo Flag --${Flag} is required >&2
+      exi 1 || return $?
+    fi
+  done
+}
+
 main() {
-  # DoCommand "$1" "$2" || return $?
-  
   local temp="ArgParse_FlagList"
   read -ra AcceptedGlobalFlagList <<< "${!temp}"
 
@@ -350,6 +385,8 @@ main() {
     exi 1 || return $?
   fi
 
+  CheckRequiredFlags 2
+
   local temp="ArgParse_${InputCommand}_FlagList"
   read -ra AcceptedFlagList <<< "${!temp}"
 
@@ -368,6 +405,8 @@ main() {
       break
     fi
   done
+
+  CheckRequiredFlags
 }
 
 main "$@" || exit $?
